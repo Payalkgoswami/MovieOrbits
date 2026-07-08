@@ -7,11 +7,19 @@ class MovieRepository {
 
     suspend fun getMovies(): List<Movie> {
         return try {
-            val response = RetrofitInstance.api.getPopularMovies()
+            val response = RetrofitInstance.api.getPopularMovies(RetrofitInstance.API_KEY)
             response.results
         } catch (e: Exception) {
-            // Fallback to dummy data if call fails (e.g. no API key provided)
             getDummyMovies()
+        }
+    }
+
+    suspend fun searchMovies(query: String): List<Movie> {
+        return try {
+            val response = RetrofitInstance.api.searchMovies(RetrofitInstance.API_KEY, query)
+            response.results
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
@@ -20,7 +28,7 @@ class MovieRepository {
             Movie(
                 1,
                 "API Configuration Needed",
-                "The TMDB API requires an API key. Please add it to your network requests to see live data.",
+                "The TMDB API requires an API key. Please add it to RetrofitInstance.kt to see live data.",
                 null,
                 "2024",
                 0.0
