@@ -3,16 +3,16 @@ package com.payal.movieorbit.model
 import com.google.gson.annotations.SerializedName
 
 data class Movie(
-    val id: Int,
+    @SerializedName("imdbID")
+    val id: String,
+    @SerializedName("Title")
     val title: String,
-    val overview: String,
-    @SerializedName("poster_path")
-    val posterPath: String?,
-    @SerializedName("release_date")
+    @SerializedName("Year")
     val releaseDate: String?,
-    @SerializedName("vote_average")
-    val voteAverage: Double?
-) {
-    val rating: String
-        get() = voteAverage?.toString() ?: "0.0"
-}
+    @SerializedName("Poster")
+    val posterPath: String?,
+    @SerializedName("Type")
+    val type: String?,
+    val overview: String? = "No description available in search results.",
+    val rating: String? = "N/A"
+)
