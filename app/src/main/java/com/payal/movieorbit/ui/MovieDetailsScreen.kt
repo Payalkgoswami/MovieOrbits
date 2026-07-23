@@ -4,40 +4,67 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.payal.movieorbit.viewmodel.MovieDetailsUiState
 import com.payal.movieorbit.viewmodel.MovieViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MovieDetailsScreen(movieId: Int, viewModel: MovieViewModel, onBack: () -> Unit) {
-    val movie = viewModel.getMovieById(movieId)
+fun MovieDetailsScreen(movieId: String, viewModel: MovieViewModel, onBack: () -> Unit) {
+    val detailState by viewModel.detailsUiState.collectAsState()
+    val favoriteIds by viewModel.favoriteIds.collectAsState()
+    LaunchedEffect(movieId) { viewModel.loadMovieDetails(movieId) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(movie?.title ?: "Movie Details") },
+                title = {
+                    Text((detailState as? MovieDetailsUiState.Success)?.movie?.title ?: "Movie Details")
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    val movie = (detailState as? MovieDetailsUiState.Success)?.movie
+                    if (movie != null) {
+                        val isFavorite = movie.id in favoriteIds
+                        IconButton(onClick = { viewModel.toggleFavorite(movie) }) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites"
+                            )
+                        }
                     }
                 }
             )
         }
     ) { innerPadding ->
-        movie?.let {
+        when (val state = detailState) {
+            MovieDetailsUiState.Loading -> Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) { CircularProgressIndicator() }
+            is MovieDetailsUiState.Success -> state.movie.let {
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                val posterUrl = "https://image.tmdb.org/t/p/w500${it.posterPath}"
+                val posterUrl = it.posterPath.takeUnless { poster -> poster == "N/A" }.orEmpty()
                 AsyncImage(
                     model = posterUrl,
                     contentDescription = it.title,
@@ -50,20 +77,28 @@ fun MovieDetailsScreen(movieId: Int, viewModel: MovieViewModel, onBack: () -> Un
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(text = it.title, style = MaterialTheme.typography.headlineMedium)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "Release Date: ${it.releaseDate}", style = MaterialTheme.typography.bodyLarge)
+                    Text(text = "Year: ${it.releaseDate}", style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(text = "Rating: ${it.rating}/10", style = MaterialTheme.typography.bodyLarge)
+                    Text(text = "Type: ${it.type}", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = "IMDb rating: ${it.rating ?: "N/A"}", style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(text = "Overview", style = MaterialTheme.typography.titleLarge)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = it.overview, style = MaterialTheme.typography.bodyMedium)
+                    Text(text = it.overview ?: "No description available.", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        } ?: Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = androidx.compose.ui.Alignment.Center
-        ) {
-            Text("Movie not found")
+            }
+            is MovieDetailsUiState.Error -> Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Text(state.message, color = MaterialTheme.colorScheme.error)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(onClick = { viewModel.loadMovieDetails(movieId) }) { Text("Retry") }
+                }
+            }
         }
     }
 }

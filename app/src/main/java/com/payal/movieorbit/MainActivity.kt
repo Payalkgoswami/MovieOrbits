@@ -11,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.payal.movieorbit.ui.MovieDetailsScreen
+import com.payal.movieorbit.ui.FavoritesScreen
 import com.payal.movieorbit.ui.MovieScreen
 import com.payal.movieorbit.ui.theme.MovieOrbitTheme
 import com.payal.movieorbit.viewmodel.MovieViewModel
@@ -30,14 +31,22 @@ class MainActivity : ComponentActivity() {
                             viewModel = movieViewModel,
                             onMovieClick = { movieId ->
                                 navController.navigate("movieDetails/$movieId")
-                            }
+                            },
+                            onFavoritesClick = { navController.navigate("favorites") }
+                        )
+                    }
+                    composable("favorites") {
+                        FavoritesScreen(
+                            viewModel = movieViewModel,
+                            onMovieClick = { movieId -> navController.navigate("movieDetails/$movieId") },
+                            onBack = { navController.popBackStack() }
                         )
                     }
                     composable(
                         route = "movieDetails/{movieId}",
-                        arguments = listOf(navArgument("movieId") { type = NavType.IntType })
+                        arguments = listOf(navArgument("movieId") { type = NavType.StringType })
                     ) { backStackEntry ->
-                        val movieId = backStackEntry.arguments?.getInt("movieId") ?: 0
+                        val movieId = backStackEntry.arguments?.getString("movieId") ?: ""
                         MovieDetailsScreen(
                             movieId = movieId,
                             viewModel = movieViewModel,

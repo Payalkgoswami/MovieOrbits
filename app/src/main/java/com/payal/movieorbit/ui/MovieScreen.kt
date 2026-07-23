@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,10 +24,15 @@ import com.payal.movieorbit.viewmodel.MovieViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MovieScreen(viewModel: MovieViewModel, onMovieClick: (Int) -> Unit) {
+fun MovieScreen(
+    viewModel: MovieViewModel,
+    onMovieClick: (String) -> Unit,
+    onFavoritesClick: () -> Unit
+) {
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val favoriteIds by viewModel.favoriteIds.collectAsState()
     val listState = rememberLazyListState()
 
     // Pagination trigger
@@ -45,7 +52,14 @@ fun MovieScreen(viewModel: MovieViewModel, onMovieClick: (Int) -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Movie Orbit") })
+            TopAppBar(
+                title = { Text("Movie Orbit") },
+                actions = {
+                    IconButton(onClick = onFavoritesClick) {
+                        Icon(Icons.Default.Favorite, contentDescription = "Favorites")
+                    }
+                }
+            )
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -76,7 +90,9 @@ fun MovieScreen(viewModel: MovieViewModel, onMovieClick: (Int) -> Unit) {
                         MovieList(
                             movies = (uiState as MovieUiState.Success).movies,
                             onMovieClick = onMovieClick,
-                            listState = listState
+                            listState = listState,
+                            favoriteIds = favoriteIds,
+                            onFavoriteToggle = viewModel::toggleFavorite
                         )
                     }
                     is MovieUiState.Error -> {
@@ -92,7 +108,7 @@ fun MovieScreen(viewModel: MovieViewModel, onMovieClick: (Int) -> Unit) {
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = { viewModel.loadMovies(reset = true) }) {
+                            Button(onClick = viewModel::retry) {
                                 Text("Retry")
                             }
                         }
@@ -126,8 +142,10 @@ fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
 @Composable
 fun MovieList(
     movies: List<Movie>,
-    onMovieClick: (Int) -> Unit,
+    onMovieClick: (String) -> Unit,
     listState: LazyListState,
+    favoriteIds: Set<String>,
+    onFavoriteToggle: (Movie) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -137,13 +155,23 @@ fun MovieList(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(movies, key = { it.id }) { movie ->
-            MovieItem(movie = movie, onClick = { onMovieClick(movie.id) })
+            MovieItem(
+                movie = movie,
+                onClick = { onMovieClick(movie.id) },
+                isFavorite = movie.id in favoriteIds,
+                onFavoriteToggle = { onFavoriteToggle(movie) }
+            )
         }
     }
 }
 
 @Composable
-fun MovieItem(movie: Movie, onClick: () -> Unit) {
+fun MovieItem(
+    movie: Movie,
+    onClick: () -> Unit,
+    isFavorite: Boolean? = null,
+    onFavoriteToggle: (() -> Unit)? = null
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -154,7 +182,7 @@ fun MovieItem(movie: Movie, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .padding(8.dp)
         ) {
-            val posterUrl = "https://image.tmdb.org/t/p/w200${movie.posterPath}"
+            val posterUrl = movie.posterPath.takeUnless { it == "N/A" }.orEmpty()
             
             AsyncImage(
                 model = posterUrl,
@@ -166,19 +194,28 @@ fun MovieItem(movie: Movie, onClick: () -> Unit) {
 
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .padding(start = 12.dp)
                     .align(Alignment.CenterVertically)
             ) {
                 Text(text = movie.title, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(text = "Rating: ${movie.rating}", style = MaterialTheme.typography.bodySmall)
+                Text(text = "Year: ${movie.releaseDate}", style = MaterialTheme.typography.bodySmall)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = movie.overview,
+                    text = movie.type?.replaceFirstChar { it.uppercase() } ?: "",
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.secondary
                 )
+            }
+            if (isFavorite != null && onFavoriteToggle != null) {
+                IconButton(onClick = onFavoriteToggle) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
