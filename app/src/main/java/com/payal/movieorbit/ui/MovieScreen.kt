@@ -10,17 +10,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.payal.movieorbit.model.Movie
+import android.content.Intent
 import com.payal.movieorbit.viewmodel.MovieUiState
 import com.payal.movieorbit.viewmodel.MovieViewModel
+import com.payal.movieorbit.viewmodel.SortOrder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,9 +35,13 @@ fun MovieScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val sortOrder by viewModel.sortOrder.collectAsState()
+    val selectedGenre by viewModel.selectedGenre.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isOnline by viewModel.isOnline.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val listState = rememberLazyListState()
+    val context = LocalContext.current
 
     // Pagination trigger
     val shouldLoadMore = remember {
@@ -68,6 +76,35 @@ fun MovieScreen(
                 onQueryChange = { viewModel.onSearchQueryChange(it) }
             )
 
+            SortChips(
+                selectedOrder = sortOrder,
+                onOrderSelected = { viewModel.setSortOrder(it) }
+            )
+
+            GenreFilters(
+                selectedGenre = selectedGenre,
+                onGenreSelected = { viewModel.setGenreFilter(it) }
+            )
+
+            AnimatedVisibility(
+                visible = !isOnline,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Internet is not available. Showing offline data.",
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
             AnimatedVisibility(
                 visible = isLoading,
                 enter = fadeIn() + expandVertically(),
@@ -92,7 +129,16 @@ fun MovieScreen(
                             onMovieClick = onMovieClick,
                             listState = listState,
                             favoriteIds = favoriteIds,
-                            onFavoriteToggle = viewModel::toggleFavorite
+                            onFavoriteToggle = viewModel::toggleFavorite,
+                            onShareClick = { movie ->
+                                val sendIntent: Intent = Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    putExtra(Intent.EXTRA_TEXT, "Check out this movie: ${movie.title} (${movie.releaseDate})\nhttps://www.imdb.com/title/${movie.id}/")
+                                    type = "text/plain"
+                                }
+                                val shareIntent = Intent.createChooser(sendIntent, null)
+                                context.startActivity(shareIntent)
+                            }
                         )
                     }
                     is MovieUiState.Error -> {
@@ -139,6 +185,54 @@ fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SortChips(
+    selectedOrder: SortOrder,
+    onOrderSelected: (SortOrder) -> Unit
+) {
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SortOrder.entries.forEach { order ->
+            FilterChip(
+                selected = selectedOrder == order,
+                onClick = { onOrderSelected(order) },
+                label = { Text(order.displayName) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GenreFilters(
+    selectedGenre: String?,
+    onGenreSelected: (String?) -> Unit
+) {
+    val genres = listOf("Action", "Comedy", "Drama", "Thriller")
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        genres.forEach { genre ->
+            FilterChip(
+                selected = selectedGenre == genre,
+                onClick = {
+                    if (selectedGenre == genre) onGenreSelected(null)
+                    else onGenreSelected(genre)
+                },
+                label = { Text(genre) }
+            )
+        }
+    }
+}
+
 @Composable
 fun MovieList(
     movies: List<Movie>,
@@ -146,6 +240,7 @@ fun MovieList(
     listState: LazyListState,
     favoriteIds: Set<String>,
     onFavoriteToggle: (Movie) -> Unit,
+    onShareClick: (Movie) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -159,7 +254,8 @@ fun MovieList(
                 movie = movie,
                 onClick = { onMovieClick(movie.id) },
                 isFavorite = movie.id in favoriteIds,
-                onFavoriteToggle = { onFavoriteToggle(movie) }
+                onFavoriteToggle = { onFavoriteToggle(movie) },
+                onShareClick = { onShareClick(movie) }
             )
         }
     }
@@ -170,7 +266,8 @@ fun MovieItem(
     movie: Movie,
     onClick: () -> Unit,
     isFavorite: Boolean? = null,
-    onFavoriteToggle: (() -> Unit)? = null
+    onFavoriteToggle: (() -> Unit)? = null,
+    onShareClick: (() -> Unit)? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -214,6 +311,15 @@ fun MovieItem(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                         tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (onShareClick != null) {
+                IconButton(onClick = onShareClick) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Share movie",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

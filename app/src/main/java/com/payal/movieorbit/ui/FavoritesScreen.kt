@@ -21,7 +21,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.content.Intent
 import com.payal.movieorbit.viewmodel.MovieViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,6 +34,7 @@ fun FavoritesScreen(
     onBack: () -> Unit
 ) {
     val favorites by viewModel.favoriteMovies.collectAsState()
+    val context = LocalContext.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -62,7 +65,16 @@ fun FavoritesScreen(
                         movie = movie,
                         onClick = { onMovieClick(movie.id) },
                         isFavorite = true,
-                        onFavoriteToggle = { viewModel.toggleFavorite(movie) }
+                        onFavoriteToggle = { viewModel.toggleFavorite(movie) },
+                        onShareClick = {
+                            val sendIntent: Intent = Intent().apply {
+                                action = Intent.ACTION_SEND
+                                putExtra(Intent.EXTRA_TEXT, "Check out this movie: ${movie.title} (${movie.releaseDate})\nhttps://www.imdb.com/title/${movie.id}/")
+                                type = "text/plain"
+                            }
+                            val shareIntent = Intent.createChooser(sendIntent, null)
+                            context.startActivity(shareIntent)
+                        }
                     )
                 }
             }

@@ -21,4 +21,7 @@ interface CachedMovieDao {
 
     @Query("SELECT * FROM cached_movies ORDER BY page ASC, position ASC")
     suspend fun getAllCachedMovies(): List<CachedMovieEntity>
+
+    @Query("UPDATE cached_movies SET genre = :genre, rating = :rating, popularity = :popularity, overview = :overview WHERE id = :id")
+    suspend fun updateMovieDetails(id: String, genre: String?, rating: String?, popularity: String?, overview: String?)
 }

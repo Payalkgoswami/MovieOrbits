@@ -70,7 +70,16 @@ class MovieRepository(
         return try {
             val response = api.getMovieDetails(apiKey, id)
             if (response.response == "True") {
-                RepositoryResult.Success(response.toMovie())
+                val movie = response.toMovie()
+                // Update cache with full details
+                cachedMovieDao.updateMovieDetails(
+                    id = movie.id,
+                    genre = movie.genre,
+                    rating = movie.rating,
+                    popularity = movie.popularity,
+                    overview = movie.overview
+                )
+                RepositoryResult.Success(movie)
             } else {
                 RepositoryResult.Failure(response.error ?: "Movie details are unavailable.")
             }
