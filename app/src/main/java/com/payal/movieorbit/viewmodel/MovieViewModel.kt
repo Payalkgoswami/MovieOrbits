@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.payal.movieorbit.model.Movie
 import com.payal.movieorbit.data.MovieDatabase
+import com.payal.movieorbit.network.NetworkManager
 import com.payal.movieorbit.repository.FavoriteMovieRepository
 import com.payal.movieorbit.repository.MovieRepository
 import com.payal.movieorbit.repository.RepositoryResult
@@ -23,6 +24,13 @@ sealed interface MovieUiState {
     data class Error(val message: String) : MovieUiState
 }
 
+enum class SortOrder(val displayName: String) {
+    DEFAULT("Default"),
+    RATING("Rating"),
+    YEAR("Year"),
+    POPULARITY("Popularity")
+}
+
 sealed interface MovieDetailsUiState {
     data object Loading : MovieDetailsUiState
     data class Success(val movie: Movie) : MovieDetailsUiState
@@ -33,6 +41,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     private val database = MovieDatabase.getInstance(application)
     private val repository = MovieRepository(cachedMovieDao = database.cachedMovieDao())
     private val favoriteRepository = FavoriteMovieRepository(database.favoriteMovieDao())
+    private val networkManager = NetworkManager(application)
 
     private val _uiState = MutableStateFlow<MovieUiState>(MovieUiState.Idle)
     val uiState: StateFlow<MovieUiState> = _uiState.asStateFlow()
@@ -45,6 +54,16 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _sortOrder = MutableStateFlow(SortOrder.DEFAULT)
+    val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
+
+    private val _selectedGenre = MutableStateFlow<String?>(null)
+    val selectedGenre: StateFlow<String?> = _selectedGenre.asStateFlow()
+
+    val isOnline: StateFlow<Boolean> = networkManager.isConnected.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), true
+    )
 
     val favoriteMovies: StateFlow<List<Movie>> = favoriteRepository.favorites.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()
@@ -107,7 +126,15 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         _detailsUiState.value = MovieDetailsUiState.Loading
         detailsJob = viewModelScope.launch {
             when (val result = repository.getMovieDetails(id)) {
-                is RepositoryResult.Success -> _detailsUiState.value = MovieDetailsUiState.Success(result.data)
+                is RepositoryResult.Success -> {
+                    _detailsUiState.value = MovieDetailsUiState.Success(result.data)
+                    // Update the movie in the current list with detailed info (like genre)
+                    val index = currentMovies.indexOfFirst { it.id == id }
+                    if (index != -1) {
+                        currentMovies[index] = result.data
+                        applySort()
+                    }
+                }
                 is RepositoryResult.Failure -> {
                     val savedMovie = favoriteRepository.getFavorite(id)
                     _detailsUiState.value = if (savedMovie != null) {
@@ -124,6 +151,38 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { favoriteRepository.toggle(movie) }
     }
 
+    fun setSortOrder(order: SortOrder) {
+        _sortOrder.value = order
+        applySort()
+    }
+
+    fun setGenreFilter(genre: String?) {
+        _selectedGenre.value = genre
+        queryGeneration++
+        load(query = _searchQuery.value, reset = true)
+    }
+
+    private fun applySort() {
+        var filtered = if (_selectedGenre.value != null) {
+            val selected = _selectedGenre.value!!
+            currentMovies.filter { movie ->
+                // If genre is not yet loaded (empty), we include it because we searched for it.
+                // If it IS loaded, we check if it contains the selected genre.
+                movie.genre.isNullOrBlank() || movie.genre.contains(selected, ignoreCase = true)
+            }
+        } else {
+            currentMovies.toList()
+        }
+
+        val sorted = when (_sortOrder.value) {
+            SortOrder.DEFAULT -> filtered
+            SortOrder.RATING -> filtered.sortedByDescending { it.rating?.toDoubleOrNull() ?: 0.0 }
+            SortOrder.YEAR -> filtered.sortedByDescending { it.releaseDate }
+            SortOrder.POPULARITY -> filtered.sortedByDescending { it.popularity?.toLongOrNull() ?: 0L }
+        }
+        _uiState.value = MovieUiState.Success(sorted)
+    }
+
     private fun load(query: String, reset: Boolean) {
         if (isFetching || (isEndReached && !reset)) return
         if (reset) {
@@ -136,11 +195,15 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         isFetching = true
         _isLoading.value = true
         loadJob = viewModelScope.launch {
-            val result = if (query.isBlank()) {
-                repository.getMovies(currentPage)
-            } else {
-                repository.searchMovies(query, currentPage)
+            val genre = _selectedGenre.value
+            val effectiveQuery = when {
+                query.isBlank() && genre == null -> "Marvel"
+                query.isBlank() -> genre!!
+                genre == null -> query
+                else -> "$query $genre"
             }
+
+            val result = repository.searchMovies(effectiveQuery, currentPage)
 
             if (generation != queryGeneration) return@launch
             when (result) {
@@ -157,7 +220,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                             isEndReached = true
                         } else {
                             currentMovies.addAll(newMovies)
-                            _uiState.value = MovieUiState.Success(currentMovies.toList())
+                            applySort()
                             currentPage++
                         }
                     }

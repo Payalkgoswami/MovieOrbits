@@ -12,7 +12,9 @@ data class FavoriteMovieEntity(
     val posterPath: String?,
     val type: String?,
     val overview: String?,
-    val rating: String?
+    val rating: String?,
+    val popularity: String?,
+    val genre: String?
 )
 
 fun Movie.toFavoriteEntity() = FavoriteMovieEntity(
@@ -22,7 +24,9 @@ fun Movie.toFavoriteEntity() = FavoriteMovieEntity(
     posterPath = posterPath,
     type = type,
     overview = overview,
-    rating = rating
+    rating = rating,
+    popularity = popularity,
+    genre = genre
 )
 
 fun FavoriteMovieEntity.toMovie() = Movie(
@@ -32,5 +36,7 @@ fun FavoriteMovieEntity.toMovie() = Movie(
     posterPath = posterPath,
     type = type,
     overview = overview,
-    rating = rating
+    rating = rating,
+    popularity = popularity,
+    genre = genre
 )

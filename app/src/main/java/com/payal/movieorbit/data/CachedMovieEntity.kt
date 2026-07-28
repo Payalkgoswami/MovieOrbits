@@ -14,7 +14,9 @@ data class CachedMovieEntity(
     val posterPath: String?,
     val type: String?,
     val overview: String?,
-    val rating: String?
+    val rating: String?,
+    val popularity: String?,
+    val genre: String?
 )
 
 fun Movie.toCachedEntity(query: String, page: Int, position: Int) = CachedMovieEntity(
@@ -27,7 +29,9 @@ fun Movie.toCachedEntity(query: String, page: Int, position: Int) = CachedMovieE
     posterPath = posterPath,
     type = type,
     overview = overview,
-    rating = rating
+    rating = rating,
+    popularity = popularity,
+    genre = genre
 )
 
 fun CachedMovieEntity.toMovie() = Movie(
@@ -37,5 +41,7 @@ fun CachedMovieEntity.toMovie() = Movie(
     posterPath = posterPath,
     type = type,
     overview = overview,
-    rating = rating
+    rating = rating,
+    popularity = popularity,
+    genre = genre
 )

@@ -11,7 +11,9 @@ data class MovieDetailsResponse(
     @SerializedName("Poster") val posterPath: String? = null,
     @SerializedName("Type") val type: String? = null,
     @SerializedName("Plot") val overview: String? = null,
-    @SerializedName("imdbRating") val rating: String? = null
+    @SerializedName("imdbRating") val rating: String? = null,
+    @SerializedName("imdbVotes") val votes: String? = null,
+    @SerializedName("Genre") val genre: String? = null
 ) {
     fun toMovie() = Movie(
         id = id,
@@ -20,6 +22,8 @@ data class MovieDetailsResponse(
         posterPath = posterPath,
         type = type,
         overview = overview ?: "No description available.",
-        rating = rating?.takeUnless { it == "N/A" } ?: "N/A"
+        rating = rating?.takeUnless { it == "N/A" } ?: "N/A",
+        popularity = votes?.replace(",", "") ?: "0",
+        genre = genre ?: ""
     )
 }

@@ -14,5 +14,7 @@ data class Movie(
     @SerializedName("Type")
     val type: String?,
     val overview: String? = "No description available in search results.",
-    val rating: String? = "N/A"
+    val rating: String? = "N/A",
+    val popularity: String? = "0",
+    val genre: String? = ""
 )
