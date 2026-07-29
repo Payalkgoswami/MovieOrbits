@@ -3,6 +3,7 @@ package com.payal.movieorbit.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.jvm.JvmOverloads
 import com.payal.movieorbit.model.Movie
 import com.payal.movieorbit.data.MovieDatabase
 import com.payal.movieorbit.network.NetworkManager
@@ -37,11 +38,16 @@ sealed interface MovieDetailsUiState {
     data class Error(val message: String) : MovieDetailsUiState
 }
 
-class MovieViewModel(application: Application) : AndroidViewModel(application) {
-    private val database = MovieDatabase.getInstance(application)
-    private val repository = MovieRepository(cachedMovieDao = database.cachedMovieDao())
-    private val favoriteRepository = FavoriteMovieRepository(database.favoriteMovieDao())
-    private val networkManager = NetworkManager(application)
+class MovieViewModel @JvmOverloads constructor(
+    application: Application,
+    private val repository: MovieRepository = MovieRepository(
+        cachedMovieDao = MovieDatabase.getInstance(application).cachedMovieDao()
+    ),
+    private val favoriteRepository: FavoriteMovieRepository = FavoriteMovieRepository(
+        MovieDatabase.getInstance(application).favoriteMovieDao()
+    ),
+    private val networkManager: NetworkManager = NetworkManager(application)
+) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow<MovieUiState>(MovieUiState.Idle)
     val uiState: StateFlow<MovieUiState> = _uiState.asStateFlow()
