@@ -41,5 +41,15 @@ jobs:
            name: MovieOrbit-debug-apk
            path: app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
 
+      - name: Distribute APK to Firebase
+        run: |
+          printf '%s' '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$RUNNER_TEMP/firebase-service-account.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
+          
+          firebase appdistribution:distribute app/build/outputs/apk/debug/app-debug.apk \
+            --app "1:907068755657:android:1c3c56bec5a26b6d104718" \
+            --release-notes "MovieOrbit CI/CD build"
         # First CI workflow
