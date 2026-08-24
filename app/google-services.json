@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "907068755657",
+    "project_id": "movieorbit-db4f5",
+    "storage_bucket": "movieorbit-db4f5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:907068755657:android:1c3c56bec5a26b6d104718",
+        "android_client_info": {
+          "package_name": "com.payal.movieorbit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKul5SxVEKBAD_4Lu7zuRDqmklbx7bKPE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
